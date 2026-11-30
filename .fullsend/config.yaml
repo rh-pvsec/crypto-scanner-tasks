@@ -4,6 +4,11 @@
 # This file configures fullsend for per-repo installation mode.
 # See ADR 0033 for details.
 version: "1"
+# Roles determine only which GitHub Apps and credentials are provisioned for
+# this repository. They no longer gate which stages execute — upstream
+# removed that behaviour in v0.51.0. Execution is gated by the agents: block
+# at the bottom of this file; keep the two in sync when enabling a stage.
+# Note: the "coder" role provisions the App for the agent named "code".
 roles:
     - triage
     - coder
@@ -46,3 +51,14 @@ agents:
           && (event.entity.kind == "change_proposal"
             || has(event.entity.linked_change_proposal)))
       )
+
+  # Retro stays off. Before upstream v0.51.0 the roles: list above kept this
+  # stage from running, and that was a deliberate choice; once roles: stopped
+  # gating execution, retro began running on every closed PR. These
+  # suppression-only entries restore the intended behaviour explicitly.
+  # Disabling the agent also turns off the on-demand /fs-retro command.
+  - name: retro
+    enabled: false
+  # Prioritize is unused here and likewise was never meant to run.
+  - name: prioritize
+    enabled: false
