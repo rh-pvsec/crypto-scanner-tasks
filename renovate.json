@@ -3,6 +3,12 @@
   "addLabels": [
     "renovate"
   ],
+  "tekton": {
+    "includePaths": [
+      ".tekton/**",
+      "task/**"
+    ]
+  },
   "packageRules": [
     {
       "description": "Automerge Konflux pipeline references",
