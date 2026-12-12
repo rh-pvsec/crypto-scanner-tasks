@@ -188,7 +188,7 @@ spec:
         retry oc image extract "${ADDITIONAL_RULES_IMAGE}" --path="/rules/:/workspace/rules"
 
     - name: rh-crypto-scanner
-      image: quay.io/exd-guild-security/crypto-finder-image:latest@sha256:ddef1d947c3262db6a493a7181bfdf2e92e41539c916fe2f7044e98db16f3365
+      image: quay.io/exd-guild-security/crypto-finder-image:latest@sha256:286cf35820643158b673b2c5a78df9aadade749a6b8b4e2686f1246fa2feea8a
       workingDir: $(workspaces.workspace.path)/hacbs/$(context.task.name)
       env:
         - name: TARGET_DIRS
