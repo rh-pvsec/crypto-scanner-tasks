@@ -2,6 +2,14 @@
 
 <!-- Format guidelines: https://keepachangelog.com/en/1.1.0/#how -->
 
+## 0.4.1
+
+### Changed
+
+- A failure of `mobster generate` in the `update-cbom-metadata` step no longer fails the task. A
+  warning is logged and the step reports a `WARNING` `TEST_OUTPUT` result (otherwise `SUCCESS`),
+  including the number of warnings. Any other failing command in the step still fails it.
+
 ## 0.4.0
 
 ### Changed
