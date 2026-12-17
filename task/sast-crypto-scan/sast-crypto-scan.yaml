@@ -158,6 +158,7 @@ spec:
         # If we need authentication
         if [ -n "${ROBOT_ACCOUNT}" ] ; then
           TOKEN=$(cat /var/run/secrets/tokens/quay-token)
+          
           if [ -z "${TOKEN}" ]; then
             echo "No bound token available"
             exit 1

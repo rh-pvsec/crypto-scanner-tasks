@@ -175,7 +175,7 @@ spec:
         # If we need authentication
         if [ -n "${ROBOT_ACCOUNT}" ] ; then
           TOKEN=$(cat /var/run/secrets/tokens/quay-token)
-
+          
           if [ -z "${TOKEN}" ]; then
             echo "No bound token available"
             exit 1
@@ -333,14 +333,15 @@ spec:
           echo 'CBOM generation is not enabled on this cluster. Skipping metadata update.'
           exit 0
         fi
-
+        
         CBOM_FILES="cbom.json"
-
+        
         for CBOM_FILE in ${CBOM_FILES}; do
           if [ ! -f "${CBOM_FILE}" ]; then
             echo "No ${CBOM_FILE} exists. Skipping metadata update."
             continue
           fi
+          
           if ! mobster generate \
             --output "$CBOM_FILE" oci-cbom \
             --image-pullspec "$IMAGE_URL" \
