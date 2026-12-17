@@ -303,7 +303,7 @@ spec:
           value: $(params.SKIP_SBOM_GENERATION)
       script: |
         #!/usr/bin/env bash
-        set -euo pipefail
+        set -uo pipefail
         
         if [ -z "${IMAGE_URL}" ] || [ -z "${IMAGE_DIGEST}" ]; then
           echo 'No image-url or image-digest param provided. Skipping metadata update.'
@@ -327,12 +327,25 @@ spec:
             echo "No ${CBOM_FILE} exists. Skipping metadata update."
             continue
           fi
-          mobster generate \
+          
+          if ! mobster generate \
             --output "$CBOM_FILE" oci-cbom \
             --image-pullspec "$IMAGE_URL" \
             --image-digest "$IMAGE_DIGEST" \
-            --cbom-path "$CBOM_FILE"
+            --cbom-path "$CBOM_FILE" ; then
+            
+            echo "WARNING: Could not upload metadata for CBOM:\"${CBOM_FILE}\""
+            WARNINGS=$((${WARNINGS:-0}+1))
+          fi
         done
+
+        if [ "${WARNINGS:-0}" -gt 0 ]; then
+          RESULT="WARNING"
+        else
+          RESULT="SUCCESS"
+        fi
+        TEST_OUTPUT=$(echo "{\"result\":\"${RESULT}\",\"timestamp\":\"$(date -u --iso-8601=seconds)\",\"failures\":${FAILURES:-0},\"successes\":${SUCCESSES:-0},\"warnings\":${WARNINGS:-0}}")
+        echo "${TEST_OUTPUT}" | tee "$(results.TEST_OUTPUT.path)"
       computeResources:
         limits:
           memory: 512Mi
