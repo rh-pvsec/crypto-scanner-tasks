@@ -303,7 +303,7 @@ spec:
           value: $(params.SKIP_SBOM_GENERATION)
       script: |
         #!/usr/bin/env bash
-        set -uo pipefail
+        set -euo pipefail
         
         if [ -z "${IMAGE_URL}" ] || [ -z "${IMAGE_DIGEST}" ]; then
           echo 'No image-url or image-digest param provided. Skipping metadata update.'
