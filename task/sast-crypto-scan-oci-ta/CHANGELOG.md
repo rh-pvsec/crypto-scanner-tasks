@@ -2,6 +2,15 @@
 
 <!-- Format guidelines: https://keepachangelog.com/en/1.1.0/#how -->
 
+## 0.4.2
+
+### Changed
+
+- Increased memory requests and limits for the `use-trusted-artifact` step to the recommended
+  `4Gi` (from `64Mi` request / `512Mi` limit).
+- Increased memory requests for the `rh-crypto-scanner` step from `2Gi` to `8Gi` to match its
+  memory limit.
+
 ## 0.4.1
 
 ### Changed
