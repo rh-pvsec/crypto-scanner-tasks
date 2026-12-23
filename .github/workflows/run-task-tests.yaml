@@ -1,0 +1,156 @@
+# yamllint disable-file
+
+# <TEMPLATED FILE!>
+# This file comes from the templates at https://github.com/konflux-ci/task-repo-shared-ci.
+# Please consider sending a PR upstream instead of editing the file directly.
+# See the SHARED-CI.md document in this repo for more details.
+
+name: Run Task Tests
+
+"on":
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+jobs:
+  run-task-tests:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout this Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: "${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}"
+          path: self
+
+      - name: Get all changed files in the PR from task directory
+        id: changed-task-dirs
+        uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
+        with:
+          files: task/**
+          files_ignore: task/**/*.md
+          dir_names: "true"
+          path: self
+
+      - name: Check if tests dir exists for all the tasks changed
+        if: steps.changed-task-dirs.outputs.any_changed == 'true'
+        id: tasks-to-be-tested
+        env:
+          CHANGED_DIRS: ${{ steps.changed-task-dirs.outputs.all_changed_files }}
+        run: |
+          echo "INFO: changed directories: ${CHANGED_DIRS}"
+          mapfile -t TASK_ROOTS < <(printf '%s\n' ${CHANGED_DIRS} | cut -d/ -f1-2 | sort -u)
+          echo "INFO: task roots: ${TASK_ROOTS[*]}"
+
+          TASKS_TO_BE_TESTED=()
+          for TASK_ROOT in "${TASK_ROOTS[@]}"; do
+            if [ ! -d "self/${TASK_ROOT}" ]; then
+              echo "INFO: ${TASK_ROOT}: deleted by this PR, skipping"
+              continue
+            fi
+
+            # Find all tests dirs under the task directory.
+            FOUND=0
+            while read -r TESTS_DIR; do
+              FOUND=1
+              TESTED_DIR=$(dirname "${TESTS_DIR#self/}")
+              echo "INFO: ${TASK_ROOT}: found tests in ${TESTED_DIR}/tests"
+              TASKS_TO_BE_TESTED+=("$TESTED_DIR")
+            done < <(find "self/${TASK_ROOT}" -type d -name tests | sort)
+
+            if [ "$FOUND" -eq 0 ]; then
+              echo "INFO: ${TASK_ROOT}: no tests directory, nothing to run"
+            fi
+          done
+
+          if [ "${#TASKS_TO_BE_TESTED[@]}" -eq 0 ]; then
+            echo "INFO: no tests found, the integration test steps will be skipped"
+          else
+            echo "INFO: tasks to be tested (${#TASKS_TO_BE_TESTED[@]}): ${TASKS_TO_BE_TESTED[*]}"
+          fi
+          echo "tasklist=${TASKS_TO_BE_TESTED[*]}" >> $GITHUB_OUTPUT
+
+      - name: Install tkn
+        if: steps.changed-task-dirs.outputs.any_changed == 'true'
+        uses: ./self/.github/actions/install-tkn
+
+      - name: Checkout konflux-ci/konflux-ci Repository
+        if: steps.changed-task-dirs.outputs.any_changed == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: 'konflux-ci/konflux-ci'
+          path: konflux-ci
+          ref: 53b89486a7ac33c41deb1cfca82a25fc3897ac33
+
+      - name: Create k8s Kind Cluster
+        if: steps.changed-task-dirs.outputs.any_changed == 'true'
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          config: konflux-ci/kind-config.yaml
+
+      - name: Show version information
+        if: steps.changed-task-dirs.outputs.any_changed == 'true'
+        run: |
+          kubectl version
+          kind version
+
+      - name: Deploying Dependencies
+        if: steps.changed-task-dirs.outputs.any_changed == 'true'
+        run: |
+          cd $GITHUB_WORKSPACE/konflux-ci
+          ./deploy-deps.sh
+
+      - name: Wait for the dependencies to be ready
+        if: steps.changed-task-dirs.outputs.any_changed == 'true'
+        run: |
+          cd $GITHUB_WORKSPACE/konflux-ci
+          ./wait-for-all.sh
+
+      - name: Validate Tekton Tasks Syntax
+        if: steps.changed-task-dirs.outputs.any_changed == 'true'
+        env:
+          CHANGED_DIRS: ${{ steps.changed-task-dirs.outputs.all_changed_files }}
+        run: |
+          cd self
+          ./.github/scripts/check_tekton_tasks.sh ${CHANGED_DIRS}
+
+      - name: Deploying Konflux
+        if: steps.tasks-to-be-tested.outputs.tasklist != ''
+        env:
+          # Kind cluster already created by kind-action above.
+          DEPLOY_LOCAL_SKIP_KIND: "1"
+          # Install operator + Konflux CR from a pinned GitHub release (not
+          # floating "latest") so task-test CI stays reproducible.
+          OPERATOR_INSTALL_METHOD: release
+          OPERATOR_RELEASE: v0.1.13
+          # Task tests do not need GitHub App / Quay secrets.
+          SKIP_SECRETS: "true"
+        run: |
+          cd $GITHUB_WORKSPACE/konflux-ci
+          ./scripts/deploy-local.sh
+
+      - name: List namespaces
+        if: steps.tasks-to-be-tested.outputs.tasklist != ''
+        run: |
+          kubectl get namespace
+
+      - name: Deploy test resources
+        if: steps.tasks-to-be-tested.outputs.tasklist != ''
+        run: |
+          cd $GITHUB_WORKSPACE/konflux-ci
+          ./deploy-test-resources.sh
+
+      - name: Run the task tests
+        if: steps.tasks-to-be-tested.outputs.tasklist != ''
+        env:
+          TASK_LIST: ${{ steps.tasks-to-be-tested.outputs.tasklist }}
+        run: |
+          echo "INFO: tasks to be tested: ${TASK_LIST}"
+          cd $GITHUB_WORKSPACE/self
+          ./.github/scripts/test_tekton_tasks.sh ${TASK_LIST}
