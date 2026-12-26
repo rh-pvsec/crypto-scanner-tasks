@@ -2,6 +2,13 @@
 
 <!-- Format guidelines: https://keepachangelog.com/en/1.1.0/#how -->
 
+## 0.4.2
+
+### Changed
+
+- Increased memory requests for the `rh-crypto-scanner` step from `2Gi` to `8Gi` to match its
+  memory limit.
+
 ## 0.4.1
 
 ### Changed
